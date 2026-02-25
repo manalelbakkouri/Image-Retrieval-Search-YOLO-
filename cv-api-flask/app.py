@@ -72,11 +72,13 @@ def create_app():
     api.add_resource(Stats3DResource, "/stats-3d")
 
     
-    # @app.errorhandler(Exception)
-    # def handle_exception(e):
-    #     if isinstance(e, HTTPException):
-    #         return err(e.description, e.code)
-    #     return err("Internal server error", 500, {"error": str(e)})
+    @app.errorhandler(Exception)
+    def handle_exception(e):
+        import traceback
+        traceback.print_exc()
+        if isinstance(e, HTTPException):
+            return err(e.description, e.code)
+        return err("Internal server error", 500, {"error": str(e)})
 
     return app
 

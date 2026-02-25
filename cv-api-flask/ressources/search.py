@@ -35,12 +35,14 @@ class Index3DResource(Resource):
                 suffix=".obj",
                 dir=current_app.config["TMP_DIR"]
             )
-            file.save(tmp.name)
+            tmp_path = tmp.name
+            tmp.close()  # Important: fermer avant save sur Windows
+            file.save(tmp_path)
 
             svc = Shape3DIndexService()
-            meta = svc.add_one(tmp.name, label)
+            meta = svc.add_one(tmp_path, label)
 
-            os.unlink(tmp.name)
+            os.unlink(tmp_path)
 
             return ok({
                 "message": "Modèle indexé avec succès",
@@ -73,12 +75,14 @@ class Search3DResource(Resource):
                 suffix=".obj",
                 dir=current_app.config["TMP_DIR"]
             )
-            file.save(tmp.name)
+            tmp_path = tmp.name
+            tmp.close()  # Important: fermer avant save sur Windows
+            file.save(tmp_path)
 
             # --------------------------------------------------
             # 2. Pipeline 3D
             # --------------------------------------------------
-            pts = Shape3DLoader.load_obj(tmp.name)
+            pts = Shape3DLoader.load_obj(tmp_path)
             pts = Shape3DNormalizer.normalize(pts)
 
             sc = ShapeContext3D()
@@ -109,7 +113,13 @@ class Search3DResource(Resource):
 
             results = svc.search(query_desc, top_k=top_k)
 
-            os.unlink(tmp.name)
+            # Filtre les résultats invalides (distances infinies, NaN, ou énormes)
+            results = [
+                r for r in results 
+                if not (np.isinf(r['distance']) or np.isnan(r['distance']) or r['distance'] > 1000)
+            ][:top_k]
+
+            os.unlink(tmp_path)
 
             return ok({
                 "query_points": pts.shape[0],

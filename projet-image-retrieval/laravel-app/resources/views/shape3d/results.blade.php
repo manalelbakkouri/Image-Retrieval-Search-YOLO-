@@ -27,10 +27,24 @@
         $fname = $r['filename'] ?? '';
         $dist  = $r['distance'] ?? 0;
 
-        // thumb resolve
+        // Mapping: labels uploadés → catégories du dataset
+        $categoryMap = [
+            '3DMillenium_bottle04' => 'Modern-Bottle',
+            'Amphora40' => 'Amphora',
+            'Abstractshape2' => 'Abstract',
+        ];
+        
+        $category = $categoryMap[$label] ?? ucfirst(str_replace('-', ' ', $label));
+        
+        // Chercher une image thumbnail du dataset basée sur le label
+        $thumbDir = public_path('storage/3dDataset/Thumbnails/' . $category);
         $thumb = null;
-        foreach(($r['thumb_candidates'] ?? []) as $cand){
-          if(file_exists(base_path($cand))) { $thumb = $cand; break; }
+        
+        if(is_dir($thumbDir)) {
+          $images = glob($thumbDir . '/*.{jpg,jpeg,png,gif}', GLOB_BRACE);
+          if(!empty($images)) {
+            $thumb = 'storage/3dDataset/Thumbnails/' . $category . '/' . basename($images[0]);
+          }
         }
       @endphp
 
@@ -39,7 +53,9 @@
           @if($thumb)
             <img class="vs-thumb mb-2" src="{{ asset($thumb) }}" alt="thumb">
           @else
-            <div class="vs-thumb mb-2 d-flex align-items-center justify-content-center text-muted">No thumbnail</div>
+            <div class="vs-thumb mb-2 d-flex align-items-center justify-content-center text-muted small">
+              📦 {{ $category }}
+            </div>
           @endif
 
           <div class="d-flex justify-content-between align-items-center mb-1">
@@ -51,7 +67,7 @@
 
         <div class="mt-2 d-flex gap-2">
           <a
-            href="{{ route('shape3d.viewer.dataset', $fname) }}"
+            href="{{ route('shape3d.show', $fname) }}"
             target="_blank"
             class="btn btn-sm btn-outline-primary w-100"
           >

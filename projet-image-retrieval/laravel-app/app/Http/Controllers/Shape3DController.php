@@ -54,7 +54,7 @@ class Shape3DController extends Controller
      * ============================== */
     public function buildIndex()
     {
-        $flask = config('services.flask.base');
+        $flask = config('services.flask.url');
 
         try {
             $response = Http::timeout(600)->post(
@@ -92,7 +92,7 @@ class Shape3DController extends Controller
             return back()->withErrors(['file' => 'Fichier introuvable']);
         }
 
-        $flask = config('services.flask.base');
+        $flask = config('services.flask.url');
 
         try {
             $response = Http::timeout(300)
@@ -103,16 +103,50 @@ class Shape3DController extends Controller
                 return back()->withErrors(['flask' => 'Erreur API Flask']);
             }
 
-            $results = data_get($response->json(), 'data.results', []);
+            $results = data_get($response->json(), 'results', []);
 
             return view('shape3d.results', [
-                'query' => $filename,
+                'queryFile' => $filename,
+                'topK' => 10,
                 'results' => $results
             ]);
 
         } catch (\Exception $e) {
             return back()->withErrors([
                 'flask' => 'Connexion Flask échouée'
+            ]);
+        }
+    }
+
+    /* ==============================
+     * INDEXATION D'UN MODÈLE
+     * ============================== */
+    public function indexModel(string $filename)
+    {
+        $path = storage_path("app/public/models3d/$filename");
+
+        if (!file_exists($path)) {
+            return back()->withErrors(['file' => 'Fichier introuvable']);
+        }
+
+        $flask = config('services.flask.url');
+
+        try {
+            $response = Http::timeout(300)
+                ->attach('file', file_get_contents($path), $filename)
+                ->post($flask . '/index-3d', [
+                    'label' => pathinfo($filename, PATHINFO_FILENAME)
+                ]);
+
+            if (!$response->ok()) {
+                return back()->withErrors(['flask' => 'Erreur indexation Flask: ' . $response->body()]);
+            }
+
+            return back()->with('success', 'Modèle indexé avec succès');
+
+        } catch (\Exception $e) {
+            return back()->withErrors([
+                'flask' => 'Indexation échouée: ' . $e->getMessage()
             ]);
         }
     }

@@ -105,15 +105,21 @@ controls.dampingFactor = 0.08;
 /* ============================= */
 /* LIGHTS */
 /* ============================= */
-scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+scene.add(ambientLight);
 
-const keyLight = new THREE.DirectionalLight(0xffffff, 0.9);
-keyLight.position.set(3, 6, 4);
-scene.add(keyLight);
+const light1 = new THREE.DirectionalLight(0xffffff, 1);
+light1.position.set(5, 10, 7);
+light1.castShadow = true;
+scene.add(light1);
 
-const fillLight = new THREE.DirectionalLight(0xffffff, 0.4);
-fillLight.position.set(-3, 2, -4);
-scene.add(fillLight);
+const light2 = new THREE.DirectionalLight(0xffffff, 0.8);
+light2.position.set(-5, 5, -7);
+scene.add(light2);
+
+const light3 = new THREE.DirectionalLight(0xffffdd, 0.5);
+light3.position.set(0, -5, 0);
+scene.add(light3);
 
 /* ============================= */
 /* GROUND */
@@ -133,7 +139,7 @@ scene.add(ground);
 /* LOAD OBJ */
 /* ============================= */
 const loader = new OBJLoader();
-const objUrl = "{{ asset('storage/models3d/'.$filename) }}";
+const objUrl = "{{ route('shape3d.models3d.file', ['filename' => $filename]) }}";
 
 console.log("Chargement OBJ :", objUrl);
 
@@ -144,11 +150,14 @@ loader.load(
     // Matériau propre
     object.traverse((child) => {
       if (child.isMesh) {
-        child.material = new THREE.MeshStandardMaterial({
-          color: 0xd1d5db,
-          roughness: 0.45,
-          metalness: 0.1
+        child.material = new THREE.MeshPhongMaterial({
+          color: 0xcccccc,
+          emissive: 0x111111,
+          side: THREE.DoubleSide,  // Affiche les deux côtés
+          flatShading: false
         });
+        child.castShadow = true;
+        child.receiveShadow = true;
       }
     });
 
@@ -157,18 +166,30 @@ loader.load(
     const size = box.getSize(new THREE.Vector3());
     const center = box.getCenter(new THREE.Vector3());
 
+    console.log("Géométrie chargée :");
+    console.log("  Dimension (X,Y,Z) :", size.x.toFixed(2), size.y.toFixed(2), size.z.toFixed(2));
+    console.log("  Centre :", center.x.toFixed(2), center.y.toFixed(2), center.z.toFixed(2));
+    console.log("  Vertices chargés :", object.traverse(c => c.isMesh && console.log("    Mesh vertices:", c.geometry.attributes.position.count)));
+
     // Centrage
     object.position.sub(center);
     scene.add(object);
 
     // 📷 CAMÉRA ADAPTATIVE
     const maxDim = Math.max(size.x, size.y, size.z);
+    const minDim = Math.min(size.x, size.y, size.z);
+    
+    // Si l'objet est très plat, augmente la distance de la caméra
     const fov = camera.fov * (Math.PI / 180);
     let cameraZ = Math.abs(maxDim / Math.sin(fov / 2));
+    
+    if(minDim < maxDim * 0.2) {
+      cameraZ *= 1.5; // Objet plat → recule plus
+    } else {
+      cameraZ *= 1.1;
+    }
 
-    cameraZ *= 1.1; // marge confortable
-
-    camera.position.set(0, maxDim * 0.6, cameraZ);
+    camera.position.set(0, maxDim * 0.5, cameraZ);
     camera.lookAt(0, 0, 0);
 
     camera.near = cameraZ / 100;

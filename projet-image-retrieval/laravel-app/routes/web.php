@@ -84,6 +84,15 @@ Route::prefix('shape3d')->name('shape3d.')->group(function () {
     Route::get('/show/{filename}', [Shape3DController::class, 'showModel'])
         ->name('show');
 
+    // Serve les fichiers OBJ stockés en privé (évite 403)
+    Route::get('/models3d/{filename}', function ($filename) {
+        $path = storage_path("app/public/models3d/$filename");
+        if (!file_exists($path)) {
+            abort(404);
+        }
+        return response()->file($path);
+    })->name('models3d.file');
+
     /*
     |--------------------------------------------------------------------------
     | Recherche par similarité depuis
